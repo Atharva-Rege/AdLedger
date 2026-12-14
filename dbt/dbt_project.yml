@@ -1,0 +1,48 @@
+name: adledger
+version: "1.0.0"
+config-version: 2
+profile: adledger
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  raw_dataset: raw
+  lookback_days: 56            # the sandbox keeps ~60 days; stay inside it
+  attribution_window_days: 30  # how far back a session can earn credit for a purchase
+  reconciliation_tolerance_usd: 0.01
+
+# Sandbox rules (no DML): only `table` and `view`. CREATE OR REPLACE is DDL, which is
+# allowed; incremental models and snapshots need MERGE, which is not.
+models:
+  adledger:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+    reporting:
+      +materialized: view
+
+seeds:
+  adledger:
+    campaign_map:
+      +column_types:
+        campaign_name: string
+        campaign_id: string
+        channel: string
+        is_paid: boolean
+    fx_rates:
+      +column_types:
+        date: date
+        currency: string
+        usd_rate: float64
+
+tests:
+  adledger:
+    +severity: error

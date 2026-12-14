@@ -1,0 +1,119 @@
+version: 2
+
+models:
+  - name: stg_ga4__events
+    description: One row per GA4 event in the lookback window, with the event_params we use flattened out.
+    columns:
+      - name: event_dt
+        description: Rebased event date.
+        data_tests: [not_null]
+      - name: event_ts
+        description: Rebased event timestamp (UTC).
+        data_tests: [not_null]
+      - name: event_name
+        description: GA4 event name (page_view, session_start, purchase, ...).
+        data_tests: [not_null]
+      - name: user_pseudo_id
+        description: GA4 pseudonymous device/browser id; our customer key.
+        data_tests: [not_null]
+      - name: ga_session_id
+        description: Session id from event_params; unique only within a user.
+      - name: ga_session_number
+        description: GA4 count of sessions for this user, 1 for a first-ever session.
+      - name: source
+        description: Traffic source from event_params.
+      - name: medium
+        description: Traffic medium from event_params.
+      - name: campaign
+        description: Campaign name from event_params; joins to campaign_map.campaign_name.
+      - name: page_location
+        description: Page URL.
+      - name: transaction_id
+        description: Ecommerce transaction id on purchase events ('(not set)' when masked).
+      - name: purchase_revenue_in_usd
+        description: Purchase revenue in USD on purchase events.
+      - name: device_category
+        description: desktop, mobile or tablet.
+      - name: country
+        description: Country from GA4 geo.
+      - name: session_key
+        description: user_pseudo_id + '-' + ga_session_id; null when the event has no session id.
+
+  - name: stg_ads__cost
+    description: Cleaned Google Ads cost (synthetic) with campaign name and channel from the seed. Grain is date, hour, account, campaign, ad group, keyword, device.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: stg_ads__cost_grain_is_unique
+          arguments:
+            combination_of_columns: [cost_date, hour, account_id, campaign_id, ad_group_id, keyword_id, device]
+      - dbt_utils.expression_is_true:
+          name: stg_ads__cost_clicks_not_above_impressions
+          arguments:
+            expression: "clicks <= impressions"
+      - dbt_utils.expression_is_true:
+          name: stg_ads__cost_cost_usd_not_negative
+          arguments:
+            expression: "cost_usd >= 0"
+      - dbt_utils.expression_is_true:
+          name: stg_ads__cost_usd_rate_is_plausible
+          description: USD is always 1; INR must sit near the long-run rate. Catches a broken FX feed.
+          arguments:
+            expression: "(currency_code = 'USD' and usd_rate = 1) or (currency_code = 'INR' and usd_rate between 0.008 and 0.016)"
+    columns:
+      - name: cost_date
+        description: Date the cost was incurred.
+        data_tests: [not_null]
+      - name: hour
+        description: Hour of day, 0 to 23.
+        data_tests:
+          - dbt_utils.expression_is_true:
+              name: stg_ads__cost_hour_in_range
+              arguments:
+                expression: "between 0 and 23"
+      - name: account_id
+        description: Google Ads account (one currency per account).
+        data_tests: [not_null]
+      - name: campaign_id
+        description: Ads campaign id; joins to campaign_map.
+        data_tests:
+          - not_null
+          - relationships:
+              name: stg_ads__cost_campaign_id_in_campaign_map
+              arguments:
+                to: ref('campaign_map')
+                field: campaign_id
+      - name: campaign_name
+        description: Campaign name from the seed. Null means the campaign is missing from campaign_map.
+        data_tests: [not_null]
+      - name: channel
+        description: Marketing channel from the seed.
+      - name: ad_group_id
+        description: Ad group id.
+      - name: keyword_id
+        description: Keyword id.
+      - name: device
+        description: mobile, desktop or tablet.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [mobile, desktop, tablet]
+      - name: impressions
+        description: Ad impressions.
+      - name: clicks
+        description: Ad clicks.
+      - name: conversions
+        description: Conversions as reported by Ads (fractional, like the real API).
+      - name: cost_amount
+        description: Cost in the account currency.
+      - name: currency_code
+        description: Account currency (USD or INR).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [USD, INR]
+      - name: usd_rate
+        description: USD per unit of currency_code on cost_date.
+      - name: cost_usd
+        description: cost_amount * usd_rate, the one definition of spend.
+      - name: ingested_at
+        description: Delivery time of the winning row version.

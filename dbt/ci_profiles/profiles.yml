@@ -1,0 +1,11 @@
+# Used by CI for `dbt parse` only. Parsing never connects to BigQuery.
+adledger:
+  target: ci
+  outputs:
+    ci:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('ADLEDGER_PROJECT', 'adledger-ci-placeholder') }}"
+      dataset: "{{ env_var('ADLEDGER_ANALYTICS_DATASET', 'ci') }}"
+      location: US
+      threads: 4

@@ -1,0 +1,33 @@
+version: 2
+
+seeds:
+  - name: campaign_map
+    description: >
+      Hand-curated from the Phase 1 exploration (docs/results/ga4_exploration.md): every campaign value
+      seen in GA4 event_params (they are on page_view etc., not on session_start), its id in the (synthetic) Ads account, channel and whether
+      it buys ads. The ads generator creates spend only for is_paid = true.
+    columns:
+      - name: campaign_name
+        description: Campaign value as it appears in GA4 event_params.
+        data_tests: [unique, not_null]
+      - name: campaign_id
+        description: Ads campaign id.
+        data_tests: [unique, not_null]
+      - name: channel
+        description: Marketing channel.
+      - name: is_paid
+        description: True if the campaign has ad spend.
+  - name: fx_rates
+    description: Synthetic daily USD rates (USD = 1, INR random walk) written by the ads generator. Not real market data.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: fx_rates_one_rate_per_currency_per_day
+          arguments:
+            combination_of_columns: [date, currency]
+    columns:
+      - name: date
+        description: Rate date.
+      - name: currency
+        description: ISO currency code.
+      - name: usd_rate
+        description: USD per unit of currency.

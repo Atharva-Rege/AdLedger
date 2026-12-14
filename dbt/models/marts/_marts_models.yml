@@ -1,0 +1,240 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Calendar for the lookback window.
+    columns:
+      - name: date_day
+        description: Calendar date (primary key).
+        data_tests: [unique, not_null]
+      - name: year
+        description: Year.
+      - name: month
+        description: Month number.
+      - name: day_of_month
+        description: Day of month.
+      - name: day_name
+        description: Weekday name.
+      - name: is_weekend
+        description: Saturday or Sunday.
+      - name: week_start
+        description: Monday of the ISO week.
+      - name: month_start
+        description: First day of the month.
+
+  - name: dim_campaign
+    description: One row per campaign from the seed, with first and last seen dates in spend and in sessions.
+    columns:
+      - name: campaign_id
+        description: Campaign key.
+        data_tests: [unique, not_null]
+      - name: campaign_name
+        description: Campaign name as it appears in GA4.
+        data_tests: [unique, not_null]
+      - name: channel
+        description: Marketing channel.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Paid Search, Affiliate, Email, Referral, Organic Search, Direct, Unattributed]
+      - name: is_paid
+        description: True if the campaign has ad spend.
+      - name: first_spend_date
+        description: First date with ad spend.
+      - name: last_spend_date
+        description: Last date with ad spend.
+      - name: first_session_date
+        description: First date with a GA4 session.
+      - name: last_session_date
+        description: Last date with a GA4 session.
+
+  - name: dim_user
+    description: >
+      Customer dimension, SCD Type 2 on device_category and country. A new version starts on
+      any day the latest device or country differs from the previous active day. Rebuilt in
+      full from daily snapshots with window functions (no MERGE on the sandbox).
+    columns:
+      - name: user_sk
+        description: Surrogate key, md5(user_pseudo_id | version).
+        data_tests: [unique, not_null]
+      - name: user_pseudo_id
+        description: Natural key.
+        data_tests: [not_null]
+      - name: version
+        description: 1 for the first version, incrementing on each change.
+      - name: device_category
+        description: Device in this version.
+      - name: country
+        description: Country in this version.
+      - name: valid_from
+        description: First day this version applies.
+        data_tests: [not_null]
+      - name: valid_to
+        description: Last day this version applies, 9999-12-31 for the current version.
+        data_tests: [not_null]
+      - name: is_current
+        description: True for the latest version of each user.
+      - name: last_seen_in_version
+        description: Last active day within the version.
+
+  - name: fct_sessions
+    description: One row per session with campaign, device, country, and the user version valid that day.
+    columns:
+      - name: session_key
+        description: Session key.
+        data_tests: [unique, not_null]
+      - name: user_pseudo_id
+        description: Customer natural key.
+      - name: user_sk
+        description: dim_user version valid on session_date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_user')
+                field: user_sk
+      - name: session_date
+        description: Session date (partition column).
+      - name: session_start_ts
+        description: Session start.
+      - name: session_end_ts
+        description: Session end.
+      - name: session_duration_seconds
+        description: End minus start.
+      - name: pageviews
+        description: Page views in the session.
+      - name: events
+        description: Events in the session.
+      - name: source
+        description: Session source.
+      - name: medium
+        description: Session medium.
+      - name: campaign_name
+        description: Session campaign name.
+      - name: campaign_id
+        description: Campaign key from the seed (null if the name is not in the seed).
+      - name: device_category
+        description: Session device.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [desktop, mobile, tablet]
+      - name: country
+        description: Session country.
+      - name: converted
+        description: Session had a purchase.
+      - name: ga_session_number
+        description: GA4 session ordinal for the user.
+      - name: is_new_user
+        description: True for a user's first-ever session.
+
+  - name: fct_orders
+    description: One row per order with last-touch campaign and the customer version valid on the order date.
+    columns:
+      - name: order_id
+        description: Order key.
+        data_tests: [unique, not_null]
+      - name: transaction_id
+        description: GA4 transaction id.
+      - name: user_pseudo_id
+        description: Customer natural key.
+      - name: user_sk
+        description: dim_user version valid on purchase_date.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_user')
+                field: user_sk
+      - name: purchase_date
+        description: Order date (partition column).
+      - name: purchase_ts
+        description: Order timestamp.
+      - name: revenue_usd
+        description: Order revenue in USD.
+      - name: session_key
+        description: Session the order happened in.
+      - name: last_touch_campaign_name
+        description: Campaign credited by last-touch attribution.
+      - name: last_touch_campaign_id
+        description: Campaign key, 'unmapped' if the name is missing from the seed.
+        data_tests:
+          - relationships:
+              name: fct_orders_campaign_id_in_dim_campaign
+              arguments:
+                to: ref('dim_campaign')
+                field: campaign_id
+      - name: is_direct_fallback
+        description: No qualifying non-direct session in the window.
+      - name: user_device_category
+        description: Customer device as of the order date.
+      - name: user_country
+        description: Customer country as of the order date.
+      - name: is_first_order_in_window
+        description: First order of the user inside the lookback window.
+
+  - name: fct_campaign_daily
+    description: >
+      The single source of truth for ads performance: one row per campaign per day with
+      impressions, clicks, spend (USD), last-touch and linear revenue and orders, and ROAS.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: fct_campaign_daily_grain_is_unique
+          arguments:
+            combination_of_columns: [date_day, campaign_id]
+      - dbt_utils.expression_is_true:
+          name: fct_campaign_daily_spend_not_negative
+          arguments:
+            expression: "spend_usd >= 0"
+      - dbt_utils.expression_is_true:
+          name: fct_campaign_daily_clicks_not_above_impressions
+          arguments:
+            expression: "clicks <= impressions"
+    columns:
+      - name: date_day
+        description: Date (partition column).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: campaign_id
+        description: Campaign key ('unmapped' if GA4 has a campaign the seed does not).
+        data_tests:
+          - not_null
+          - relationships:
+              name: fct_campaign_daily_campaign_id_in_dim_campaign
+              arguments:
+                to: ref('dim_campaign')
+                field: campaign_id
+      - name: campaign_name
+        description: Campaign name.
+      - name: channel
+        description: Channel.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Paid Search, Affiliate, Email, Referral, Organic Search, Direct, Unattributed]
+      - name: is_paid
+        description: Campaign buys ads.
+      - name: impressions
+        description: Ad impressions.
+      - name: clicks
+        description: Ad clicks.
+      - name: ads_conversions
+        description: Conversions as reported by Ads (not used for ROAS).
+      - name: spend_usd
+        description: Ad spend in USD.
+      - name: orders_last_touch
+        description: Orders credited by last-touch.
+      - name: revenue_last_touch_usd
+        description: Revenue credited by last-touch.
+      - name: orders_linear
+        description: Fractional orders credited by linear attribution.
+      - name: revenue_linear_usd
+        description: Revenue credited by linear attribution.
+      - name: roas_last_touch
+        description: revenue_last_touch_usd / spend_usd, null when there is no spend.
+      - name: roas_linear
+        description: revenue_linear_usd / spend_usd, null when there is no spend.

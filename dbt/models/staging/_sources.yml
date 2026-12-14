@@ -1,0 +1,47 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw layer in BigQuery. Written only by CTAS (GA4) and partition-overwrite load jobs (ads cost).
+    database: "{{ target.project }}"
+    schema: "{{ var('raw_dataset') }}"
+    tables:
+      - name: ga4_events
+        description: >
+          Copy of bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_* with event dates shifted
+          so the data ends yesterday (loaders/copy_ga4.py). One row per GA4 event, nested event_params,
+          items, device, geo, ecommerce.
+        config:
+          loaded_at_field: event_ts
+          freshness:
+            warn_after: {count: 48, period: hour}
+            error_after: {count: 96, period: hour}
+        columns:
+          - name: event_dt
+            description: Rebased event date (partition column).
+          - name: event_ts
+            description: Rebased event timestamp.
+      - name: ads_cost
+        description: Cleaned synthetic Google Ads cost, one row per date/hour/account/campaign/ad group/keyword/device.
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 36, period: hour}
+            error_after: {count: 72, period: hour}
+        columns:
+          - name: cost_date
+            description: Date the cost was incurred (partition column).
+          - name: ingested_at
+            description: Delivery time of the winning version of the row.
+      - name: ads_cost_load_metrics
+        description: Per-date row counts written by the Spark job, loaded next to each ads_cost partition.
+      - name: ads_cost_quarantine
+        description: Rows rejected by Spark validation rules, by landing file date and dq_reason.
+
+  - name: dq
+    description: Data-quality results published after every dbt build (loaders/publish_dq_results.py).
+    database: "{{ target.project }}"
+    schema: dq
+    tables:
+      - name: test_results
+        description: One row per dbt test per run.

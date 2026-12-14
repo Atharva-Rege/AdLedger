@@ -1,0 +1,217 @@
+[
+  {
+    "fault": "spark_dedupe_removed",
+    "description": "Spark dedupe step is a no-op (code regression)",
+    "expected_layer": "spark",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "Duplicate ads rows reached BigQuery: dedupe did not run.",
+      "layer": "spark",
+      "suggested_fix": "Check the Spark dedupe window.",
+      "confidence": 0.5,
+      "evidence": [
+        "test assert_ads_cost_volume_within_3_sigma warn",
+        "test stg_ads__cost_grain_is_unique fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T123434Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": true,
+    "correct": true
+  },
+  {
+    "fault": "double_load",
+    "description": "partition loaded twice with WRITE_APPEND",
+    "expected_layer": "load",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "BigQuery row counts differ from Spark written counts (double or missing load).",
+      "layer": "load",
+      "suggested_fix": "Reload the affected partitions with WRITE_TRUNCATE.",
+      "confidence": 0.5,
+      "evidence": [
+        "test assert_ads_cost_volume_within_3_sigma warn",
+        "test assert_raw_row_counts_match_spark_metrics fail",
+        "test stg_ads__cost_grain_is_unique fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T123624Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": true,
+    "correct": true
+  },
+  {
+    "fault": "dropped_partition",
+    "description": "yesterday's partition replaced with an empty file",
+    "expected_layer": "load",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "BigQuery row counts differ from Spark written counts (double or missing load).",
+      "layer": "load",
+      "suggested_fix": "Reload the affected partitions with WRITE_TRUNCATE.",
+      "confidence": 0.5,
+      "evidence": [
+        "test assert_raw_row_counts_match_spark_metrics fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T123824Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": true,
+    "correct": true
+  },
+  {
+    "fault": "wrong_fx_rate",
+    "description": "INR rate inverted for one day in the FX feed",
+    "expected_layer": "seed",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "FX rates are out of the plausible range.",
+      "layer": "seed",
+      "suggested_fix": "Fix fx_rates and rerun Spark.",
+      "confidence": 0.6,
+      "evidence": [
+        "test stg_ads__cost_usd_rate_is_plausible fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T124028Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": true,
+    "correct": true
+  },
+  {
+    "fault": "renamed_column",
+    "description": "landing file renamed the cost column",
+    "expected_layer": "generator",
+    "triggered_by": "task spark",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "Landing file header does not match the expected schema (renamed column).",
+      "layer": "generator",
+      "suggested_fix": "Check the upstream export for a renamed column; add a v3 schema branch if intended.",
+      "confidence": 0.6,
+      "evidence": [
+        "task spark error"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T124147Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": true,
+    "correct": true
+  },
+  {
+    "fault": "timezone_shift",
+    "description": "landing file hours shifted by +5 (time zone change)",
+    "expected_layer": "generator",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "Unusually many rows were quarantined: bad landing data.",
+      "layer": "generator",
+      "suggested_fix": "Inspect the quarantine reasons for the landing day.",
+      "confidence": 0.4,
+      "evidence": [
+        "test assert_ads_cost_volume_within_3_sigma warn",
+        "test assert_quarantine_rate_below_threshold fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T124444Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": false,
+    "correct": false
+  },
+  {
+    "fault": "campaign_missing_from_seed",
+    "description": "paid campaign cmp_101 (<Other>) deleted from campaign_map",
+    "expected_layer": "seed",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "A campaign is missing from the campaign_map seed.",
+      "layer": "seed",
+      "suggested_fix": "Add it to campaign_map.csv.",
+      "confidence": 0.6,
+      "evidence": [
+        "test not_null_stg_ads__cost_campaign_name fail",
+        "test stg_ads__cost_campaign_id_in_campaign_map fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T124633Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": true,
+    "correct": true
+  },
+  {
+    "fault": "staging_skips_fx",
+    "description": "stg_ads__cost uses cost_amount as cost_usd",
+    "expected_layer": "dbt_model",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "A model between raw and the marts changes totals.",
+      "layer": "dbt_model",
+      "suggested_fix": "Diff the model SQL.",
+      "confidence": 0.4,
+      "evidence": [
+        "test assert_spend_reconciles_to_raw fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T124800Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": false,
+    "correct": false
+  },
+  {
+    "fault": "attribution_inner_join",
+    "description": "last-touch model drops direct-fallback orders",
+    "expected_layer": "dbt_model",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "A model between raw and the marts changes totals.",
+      "layer": "dbt_model",
+      "suggested_fix": "Diff the model SQL.",
+      "confidence": 0.4,
+      "evidence": [
+        "test assert_attributed_revenue_reconciles fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T124915Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": false,
+    "correct": false
+  },
+  {
+    "fault": "scd2_valid_to_overlap",
+    "description": "dim_user valid_to off by one day",
+    "expected_layer": "dbt_model",
+    "triggered_by": "dbt tests",
+    "triage_error": null,
+    "diagnosis": {
+      "root_cause": "dim_user SCD2 versions are inconsistent.",
+      "layer": "dbt_model",
+      "suggested_fix": "Check dim_user.sql.",
+      "confidence": 0.5,
+      "evidence": [
+        "test assert_dim_user_no_overlapping_versions fail"
+      ]
+    },
+    "report": "triage/reports/eval/20261214T125024Z_triage.md",
+    "detected": true,
+    "layer_correct": true,
+    "cause_correct": true,
+    "correct": true
+  }
+]

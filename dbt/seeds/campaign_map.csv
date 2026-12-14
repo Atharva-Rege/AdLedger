@@ -1,0 +1,14 @@
+campaign_name,campaign_id,channel,is_paid
+<Other>,cmp_101,Paid Search,true
+Data Share Promo,cmp_102,Affiliate,true
+(data deleted),cmp_103,Paid Search,true
+(referral),cmp_001,Referral,false
+(organic),cmp_002,Organic Search,false
+(direct),cmp_003,Direct,false
+(not set),cmp_004,Unattributed,false
+NewYear_V1,cmp_201,Email,false
+NewYear_V2,cmp_202,Email,false
+Holiday_V1,cmp_203,Email,false
+Holiday_V2,cmp_204,Email,false
+BlackFriday_V1,cmp_205,Email,false
+BlackFriday_V2,cmp_206,Email,false

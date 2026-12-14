@@ -1,0 +1,34 @@
+# Synthetic Google Ads cost generator. All randomness flows from `seed`, so a given
+# (config, date) always produces byte-identical files. That is what lets Airflow
+# regenerate any day during a backfill and get the same input.
+campaigns_file: dbt/seeds/campaign_map.csv   # spend is generated only for is_paid = true
+ad_groups_per_campaign: 20
+keywords_per_ad_group: 40
+devices: [mobile, desktop, tablet]
+device_weights: {mobile: 0.55, desktop: 0.38, tablet: 0.07}
+hours: 24
+
+# messiness, on purpose
+duplicate_rate: 0.02          # same row emitted twice in a file
+restatement_days: 3           # each day also re-sends corrected rows for D-1..D-3
+restatement_rate: 0.10
+restatement_cost_jitter: 0.15 # restated cost = original * U(1 - j, 1 + j)
+bad_row_rate: 0.005           # null campaign, negative clicks, unparseable date, clicks > impressions
+schema_v2_from_day: 30        # from this window day on, files use cost_micros instead of cost
+
+# currencies: each Google Ads account has one currency; ad groups are split across a
+# USD and an INR account per campaign with this mix
+currency_mix: {USD: 0.7, INR: 0.3}
+inr_per_usd: 83.5             # centre of the synthetic FX random walk
+fx_daily_vol: 0.003
+
+# economics. Clicks follow GA4 sessions for the campaign (data/cache/campaign_sessions.csv,
+# built by `make cache-sessions`); without the cache a synthetic weekly curve is used.
+clicks_per_session: 1.1
+min_sessions_per_day: 2
+synthetic_sessions_per_day: 350
+ctr: 0.035
+avg_cpc_usd: 0.18           # calibrated so paid ROAS lands near 2 on the GA4 sample's revenue
+cvr: 0.02
+
+seed: 42

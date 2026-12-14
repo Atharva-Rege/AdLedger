@@ -1,0 +1,9 @@
+# Mount the whole repo into the Airflow containers so tasks run the same code as your
+# laptop and write data/ next to it. Tasks run in the scheduler (LocalExecutor).
+services:
+  scheduler:
+    volumes:
+      - ..:/usr/local/airflow/adledger
+  webserver:
+    volumes:
+      - ..:/usr/local/airflow/adledger

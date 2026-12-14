@@ -1,0 +1,17 @@
+# Local profile. Auth is your gcloud application-default login (no keys in the repo):
+#   gcloud auth application-default login
+# Run dbt with --profiles-dir . (the Makefile does this) or export DBT_PROFILES_DIR.
+adledger:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('ADLEDGER_PROJECT') }}"
+      dataset: "{{ env_var('ADLEDGER_ANALYTICS_DATASET', 'analytics') }}"
+      location: US
+      threads: 4
+      priority: interactive
+      job_execution_timeout_seconds: 600
+      job_retries: 1
+      maximum_bytes_billed: 20000000000  # 20 GB guardrail per query

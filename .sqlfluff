@@ -1,0 +1,36 @@
+[sqlfluff]
+dialect = bigquery
+templater = jinja
+max_line_length = 120
+# ST06 (column order) fights readable select lists; AM04 flags `select *` from CTEs, which we use on purpose;
+# RF04 flags columns named source/version (GA4 names); LT14 breaks one-line scalar subqueries over unnest().
+exclude_rules = ST06, AM04, RF04, LT14
+large_file_skip_byte_limit = 40000
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+load_macros_from_path = dbt/macros
+
+[sqlfluff:templater:jinja:context]
+lookback_days = 56
+
+[sqlfluff:indentation]
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit

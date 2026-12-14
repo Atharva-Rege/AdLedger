@@ -1,0 +1,9 @@
+{
+  "metadata": {"invocation_id": "abc-123", "generated_at": "2026-10-13T03:00:00Z", "invocation_started_at": "2026-10-13T02:55:00Z"},
+  "results": [
+    {"unique_id": "model.adledger.stg_ads__cost", "status": "success", "failures": null, "message": "CREATE VIEW", "execution_time": 1.2},
+    {"unique_id": "test.adledger.stg_ads__cost_grain_is_unique.1a2b", "status": "fail", "failures": 412, "message": "Got 412 results, configured to fail if != 0", "execution_time": 3.4, "compiled_code": "select cost_date, hour from x group by 1, 2 having count(*) > 1"},
+    {"unique_id": "test.adledger.assert_raw_row_counts_match_spark_metrics", "status": "pass", "failures": 0, "message": null, "execution_time": 2.0},
+    {"unique_id": "test.adledger.assert_ads_cost_volume_within_3_sigma", "status": "warn", "failures": 1, "message": "Got 1 result", "execution_time": 1.0}
+  ]
+}

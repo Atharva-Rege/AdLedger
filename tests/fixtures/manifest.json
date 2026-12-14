@@ -1,0 +1,13 @@
+{
+  "nodes": {
+    "test.adledger.stg_ads__cost_grain_is_unique.1a2b": {"name": "stg_ads__cost_grain_is_unique", "resource_type": "test", "attached_node": "model.adledger.stg_ads__cost", "config": {"severity": "ERROR"}, "depends_on": {"nodes": ["model.adledger.stg_ads__cost"]}},
+    "test.adledger.assert_raw_row_counts_match_spark_metrics": {"name": "assert_raw_row_counts_match_spark_metrics", "resource_type": "test", "config": {"severity": "ERROR"}, "depends_on": {"nodes": ["source.adledger.raw.ads_cost", "source.adledger.raw.ads_cost_load_metrics"]}},
+    "test.adledger.assert_ads_cost_volume_within_3_sigma": {"name": "assert_ads_cost_volume_within_3_sigma", "resource_type": "test", "config": {"severity": "warn"}, "depends_on": {"nodes": ["source.adledger.raw.ads_cost"]}}
+  },
+  "parent_map": {
+    "test.adledger.stg_ads__cost_grain_is_unique.1a2b": ["model.adledger.stg_ads__cost"],
+    "model.adledger.stg_ads__cost": ["source.adledger.raw.ads_cost", "seed.adledger.campaign_map"],
+    "source.adledger.raw.ads_cost": [],
+    "seed.adledger.campaign_map": []
+  }
+}

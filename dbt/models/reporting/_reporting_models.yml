@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: rpt_campaign_performance
+    description: fct_campaign_daily in long format (one row per attribution model) for the Looker Studio campaign page.
+    columns:
+      - name: date_day
+        description: Date.
+      - name: campaign_id
+        description: Campaign key.
+      - name: campaign_name
+        description: Campaign name.
+      - name: channel
+        description: Channel.
+      - name: is_paid
+        description: Paid campaign.
+      - name: attribution_model
+        description: last_touch or linear; drives the dashboard toggle.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [last_touch, linear]
+      - name: impressions
+        description: Ad impressions.
+      - name: clicks
+        description: Ad clicks.
+      - name: spend_usd
+        description: Spend in USD.
+      - name: orders
+        description: Orders under the model.
+      - name: revenue_usd
+        description: Revenue under the model.
+      - name: roas
+        description: Revenue / spend under the model.
+
+  - name: rpt_customer_orders
+    description: Orders with customer attributes as of the order date and new vs returning flag, for the customer page.
+    columns:
+      - name: order_id
+        description: Order key.
+      - name: purchase_date
+        description: Order date.
+      - name: revenue_usd
+        description: Revenue.
+      - name: last_touch_campaign_name
+        description: Last-touch campaign.
+      - name: device_category
+        description: Customer device as of the order date.
+      - name: country
+        description: Customer country as of the order date.
+      - name: user_version
+        description: dim_user version used.
+      - name: user_type
+        description: new or returning, from the GA4 session number of the order's session.
+
+  - name: rpt_data_health
+    description: Rows, latest load time, staleness and quarantined rows by reason per source per day, for the data health page.
+    columns:
+      - name: date_day
+        description: Date.
+      - name: source_name
+        description: ads_cost or ga4_events.
+      - name: row_count
+        description: Rows in the raw table for the day.
+      - name: last_loaded_at
+        description: Latest ingested_at (ads) or event_ts (GA4) for the day.
+      - name: quarantined_bad_date
+        description: Rows rejected for an unparseable date (landing date).
+      - name: quarantined_null_campaign
+        description: Rows rejected for a missing campaign.
+      - name: quarantined_negative_clicks
+        description: Rows rejected for negative clicks.
+      - name: quarantined_clicks_gt_impressions
+        description: Rows rejected for clicks above impressions.
+      - name: quarantined_bad_hour
+        description: Rows rejected for an hour outside 0..23.
+      - name: quarantined_missing_fx_rate
+        description: Rows rejected because no FX rate existed.
+      - name: quarantined_total
+        description: All quarantined rows for the landing date.
+      - name: source_staleness_hours
+        description: Hours since the newest row of the source.
+
+  - name: rpt_dq_test_pass_rate
+    description: Test pass rate per dbt run, from dq.test_results.
+    columns:
+      - name: run_id
+        description: dbt invocation id.
+      - name: run_started_at
+        description: Run start.
+      - name: tests
+        description: Tests in the run.
+      - name: passed
+        description: Passing tests.
+      - name: warned
+        description: Tests with warnings.
+      - name: failed
+        description: Failing or erroring tests.
+      - name: pass_rate
+        description: passed / tests.

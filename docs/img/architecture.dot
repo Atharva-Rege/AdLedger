@@ -1,0 +1,44 @@
+// Render: dot -Tpng -Gdpi=110 docs/img/architecture.dot -o docs/img/architecture.png
+digraph adledger {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=12, nodesep=0.35, ranksep=0.55, bgcolor="white", pad=0.3];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#f5f7fa", color="#9aa5b1"];
+  edge  [color="#52606d", fontname="Helvetica", fontsize=9, fontcolor="#52606d"];
+
+  subgraph cluster_sources {
+    label="Sources"; style="rounded,dashed"; color="#cbd2d9";
+    ga4pub [label="GA4 public sample\nga4_obfuscated_sample_ecommerce\n(real behaviour, nested)", fillcolor="#e3f2fd"];
+    gen    [label="Ads cost generator (Python)\nduplicates, restatements,\nschema drift v1→v2, bad rows,\nUSD + INR", fillcolor="#fff3e0"];
+  }
+
+  subgraph cluster_etl {
+    label="ETL (local)"; style="rounded,dashed"; color="#cbd2d9";
+    landing [label="landing/ads_cost\nv1|v2/dt=YYYY-MM-DD/*.csv.gz", shape=folder, fillcolor="#fffaf0"];
+    spark   [label="PySpark clean_ads_cost\nwindow ds-3..ds\nexplicit schemas · quarantine\ndedupe (latest wins) · FX to USD", fillcolor="#fff3e0"];
+    parquet [label="clean Parquet\none file per date\n+ metrics/counts.json", shape=folder, fillcolor="#fffaf0"];
+  }
+
+  subgraph cluster_bq {
+    label="BigQuery (sandbox)"; style="rounded,dashed"; color="#cbd2d9";
+    rawga4  [label="raw.ga4_events\nCTAS, dates rebased", shape=cylinder, fillcolor="#e8f5e9"];
+    rawads  [label="raw.ads_cost\n+ load_metrics, quarantine\nload job: WRITE_TRUNCATE table$YYYYMMDD", shape=cylinder, fillcolor="#e8f5e9"];
+    dbt     [label="dbt (ELT)\nstaging → intermediate\n(sessions, purchases, attribution)\n→ marts", fillcolor="#e8f5e9"];
+    marts   [label="fct_campaign_daily (ROAS)\nfct_orders · fct_sessions\ndim_user (SCD2) · dim_campaign · dim_date", shape=cylinder, fillcolor="#c8e6c9"];
+    dq      [label="dbt tests: generic, reconciliation,\nSCD2, anomaly → dq.test_results", fillcolor="#ffebee"];
+  }
+
+  looker [label="BI dashboard (planned)\nrpt_* views, e.g. Looker Studio", fillcolor="#ede7f6", style="rounded,filled,dashed"];
+  triage [label="LLM triage\n(Gemini / Ollama)\n→ markdown note / GitHub issue", fillcolor="#ffebee"];
+  airflow [label="Airflow (Astro, Docker)\n@daily, catchup, retries", shape=note, fillcolor="#f0f4f8"];
+  ci [label="GitHub Actions CI\npytest · sqlfluff · dbt parse", shape=note, fillcolor="#f0f4f8"];
+
+  ga4pub -> rawga4 [label="copy_ga4.py"];
+  gen -> landing;
+  landing -> spark -> parquet;
+  parquet -> rawads [label="load_partition.py"];
+  rawga4 -> dbt; rawads -> dbt;
+  dbt -> marts; marts -> looker [style=dashed];
+  dbt -> dq; dq -> looker [style=dashed];
+  dq -> triage [label="on failure", style=dashed];
+  airflow -> gen [style=dotted, arrowhead=none];
+  airflow -> dbt [style=dotted, arrowhead=none];
+}

@@ -1,0 +1,133 @@
+version: 2
+
+models:
+  - name: int_sessions
+    description: One row per GA4 session with session-scoped traffic source, device, country and conversion flag.
+    columns:
+      - name: session_key
+        description: user_pseudo_id + '-' + ga_session_id.
+        data_tests: [unique, not_null]
+      - name: user_pseudo_id
+        description: Customer key.
+      - name: ga_session_id
+        description: GA4 session id.
+      - name: ga_session_number
+        description: GA4 session ordinal for the user.
+      - name: session_date
+        description: Date of the first event in the session.
+      - name: session_start_ts
+        description: First event timestamp.
+      - name: session_end_ts
+        description: Last event timestamp.
+      - name: pageviews
+        description: page_view events in the session.
+      - name: events
+        description: All events in the session.
+      - name: source
+        description: First non-null source in the session.
+      - name: medium
+        description: First non-null medium, '(none)' if never set.
+      - name: campaign
+        description: First non-null campaign, '(not set)' if never set.
+      - name: device_category
+        description: First non-null device category.
+      - name: country
+        description: First non-null country.
+      - name: converted
+        description: True if the session has a purchase event.
+
+  - name: int_purchases
+    description: One row per order, deduplicated from GA4 purchase events.
+    columns:
+      - name: order_id
+        description: transaction_id, or a surrogate from user + timestamp when the id is masked.
+        data_tests: [unique, not_null]
+      - name: transaction_id
+        description: Raw GA4 transaction id.
+      - name: user_pseudo_id
+        description: Customer key.
+      - name: session_key
+        description: Session the purchase happened in.
+      - name: purchase_ts
+        description: Purchase timestamp.
+      - name: purchase_date
+        description: Purchase date.
+      - name: revenue_usd
+        description: Order revenue in USD (0 when GA4 reports null).
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: device_category
+        description: Device on the purchase event.
+      - name: country
+        description: Country on the purchase event.
+
+  - name: int_attribution_touchpoints
+    description: Every non-direct session of the same user in the attribution window before a purchase.
+    columns:
+      - name: order_id
+        description: Order the session can earn credit for.
+      - name: session_key
+        description: Qualifying session.
+      - name: session_start_ts
+        description: Session start.
+      - name: source
+        description: Session source.
+      - name: medium
+        description: Session medium (never (none) or (direct)).
+      - name: campaign
+        description: Session campaign.
+
+  - name: int_attribution_last_touch
+    description: Last non-direct touch attribution, one row per order; unmatched orders fall back to (direct).
+    columns:
+      - name: order_id
+        description: Order.
+        data_tests: [unique, not_null]
+      - name: user_pseudo_id
+        description: Customer key.
+      - name: purchase_ts
+        description: Purchase timestamp.
+      - name: purchase_date
+        description: Purchase date.
+      - name: revenue_usd
+        description: Full order revenue, credited to one campaign.
+      - name: attributed_session_key
+        description: Winning session, null for the direct fallback.
+      - name: attributed_session_start_ts
+        description: Start of the winning session.
+      - name: attributed_campaign
+        description: Campaign credited with the order.
+        data_tests: [not_null]
+      - name: is_direct_fallback
+        description: True when no qualifying session existed.
+
+  - name: int_attribution_linear
+    description: Linear attribution, one row per order and touchpoint, credit split equally.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: int_attribution_linear_grain_is_unique
+          arguments:
+            combination_of_columns: [order_id, attributed_session_key]
+    columns:
+      - name: order_id
+        description: Order.
+        data_tests: [not_null]
+      - name: user_pseudo_id
+        description: Customer key.
+      - name: purchase_ts
+        description: Purchase timestamp.
+      - name: purchase_date
+        description: Purchase date.
+      - name: order_revenue_usd
+        description: Full order revenue.
+      - name: attributed_session_key
+        description: Touchpoint session, null for the direct fallback.
+      - name: attributed_campaign
+        description: Campaign of the touchpoint.
+        data_tests: [not_null]
+      - name: credit
+        description: Share of the order, 1 / number of touchpoints.
+      - name: attributed_revenue_usd
+        description: order_revenue_usd * credit.
